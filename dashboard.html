@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html>
+<head>
+
+  <title>Ambulance Green Corridor - Live Dashboard</title>
+
+  <!-- Firebase -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+
+  <style>
+
+    body {
+      font-family: Arial, sans-serif;
+      text-align: center;
+      padding-top: 40px;
+      background-color: #f4f4f4;
+    }
+
+    h1 {
+      margin-bottom: 30px;
+    }
+
+    .box {
+      background: white;
+      width: 80%;
+      max-width: 600px;
+      margin: 20px auto;
+      padding: 25px;
+      border-radius: 15px;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.15);
+    }
+
+    #ambulanceOnline {
+      font-size: 22px;
+      font-weight: bold;
+    }
+
+    .online {
+      color: green;
+    }
+
+    .offline {
+      color: red;
+    }
+
+    #location {
+      font-size: 18px;
+    }
+
+    #ambulanceLastUpdate {
+      color: #555;
+    }
+
+    #light {
+      width: 100px;
+      height: 100px;
+      border-radius: 50%;
+      margin: 20px auto;
+      background: grey;
+    }
+
+    #statusText {
+      font-size: 22px;
+      font-weight: bold;
+    }
+
+  </style>
+
+</head>
+
+
+<body>
+
+  <h1>🚑 Ambulance Green Corridor</h1>
+
+
+  <!-- =============================== -->
+  <!-- AMBULANCE -->
+  <!-- =============================== -->
+
+  <div class="box">
+
+    <h2>🚑 Ambulance Status</h2>
+
+    <p id="ambulanceOnline">
+      Checking...
+    </p>
+
+    <p id="location">
+      Waiting for GPS fix...
+    </p>
+
+    <p id="ambulanceLastUpdate">
+      Last update: --
+    </p>
+
+  </div>
+
+
+  <!-- =============================== -->
+  <!-- TRAFFIC SIGNAL -->
+  <!-- =============================== -->
+
+  <div class="box">
+
+    <h2>🚦 Traffic Signal 1</h2>
+
+    <div id="light"></div>
+
+    <p id="statusText">
+      Signal 1: Waiting...
+    </p>
+
+  </div>
+
+
+  <script>
+
+    // ============================================
+    // FIREBASE CONFIGURATION
+    // ============================================
+
+    const firebaseConfig = {
+
+      apiKey: "AIzaSyCSuEu8h6-np3924h6iZAUrv-mLrvfjY5A",
+
+      databaseURL:
+        "https://green-corridor-d948f-default-rtdb.firebaseio.com/"
+
+    };
+
+
+    // Start Firebase
+
+    firebase.initializeApp(firebaseConfig);
+
+    const db = firebase.database();
+
+
+
+    // ============================================
+    // VARIABLES
+    // ============================================
+
+    let ambulanceLastUpdate = null;
+
+
+
+    // ============================================
+    // GET AMBULANCE LOCATION
+    // ============================================
+
+    db.ref("/ambulance").on("value", function(snapshot) {
+
+      const data = snapshot.val();
+
+      if (!data) {
+
+        document.getElementById("location").innerText =
+          "Waiting for GPS fix...";
+
+        return;
+
+      }
+
+
+      if (
+        data.latitude !== undefined &&
+        data.longitude !== undefined
+      ) {
+
+        const latitude = Number(data.latitude);
+
+        const longitude = Number(data.longitude);
+
+        document.getElementById("location").innerText =
+          "📍 Ambulance at: " +
+          latitude.toFixed(6) +
+          ", " +
+          longitude.toFixed(6);
+
+      }
+
+    });
+
+
+
+    // ============================================
+    // GET LAST UPDATE TIME
+    // ============================================
+
+    db.ref("/ambulance/lastUpdate").on("value", function(snapshot) {
+
+      ambulanceLastUpdate = snapshot.val();
+
+    });
+
+
+
+    // ============================================
+    // CHECK ONLINE / OFFLINE
+    // ============================================
+
+    setInterval(function() {
+
+      const onlineText =
+        document.getElementById("ambulanceOnline");
+
+      const lastUpdateText =
+        document.getElementById("ambulanceLastUpdate");
+
+
+      // --------------------------------------------
+      // No timestamp found
+      // --------------------------------------------
+
+      if (
+        ambulanceLastUpdate === null ||
+        ambulanceLastUpdate === undefined
+      ) {
+
+        onlineText.innerText =
+          "🔴 Ambulance: OFFLINE";
+
+        onlineText.className =
+          "offline";
+
+        lastUpdateText.innerText =
+          "Last update: No data";
+
+        return;
+
+      }
+
+
+      // Convert Firebase timestamp to number
+
+      const lastUpdate =
+        Number(ambulanceLastUpdate);
+
+
+      // Current browser time
+
+      const currentTime =
+        Date.now();
+
+
+      // Difference in milliseconds
+
+      const difference =
+        currentTime - lastUpdate;
+
+
+      // Difference in seconds
+
+      const seconds =
+        Math.floor(difference / 1000);
+
+
+
+      // --------------------------------------------
+      // ONLINE
+      // --------------------------------------------
+
+      if (
+        difference >= 0 &&
+        difference < 10000
+      ) {
+
+        onlineText.innerText =
+          "🟢 Ambulance: ONLINE";
+
+        onlineText.className =
+          "online";
+
+      }
+
+
+      // --------------------------------------------
+      // OFFLINE
+      // --------------------------------------------
+
+      else {
+
+        onlineText.innerText =
+          "🔴 Ambulance: OFFLINE";
+
+        onlineText.className =
+          "offline";
+
+      }
+
+
+      // --------------------------------------------
+      // LAST UPDATE
+      // --------------------------------------------
+
+      if (seconds <= 0) {
+
+        lastUpdateText.innerText =
+          "Last update: Just now";
+
+      }
+
+      else {
+
+        lastUpdateText.innerText =
+          "Last update: " +
+          seconds +
+          " seconds ago";
+
+      }
+
+    }, 1000);
+
+
+
+    // ============================================
+    // TRAFFIC SIGNAL
+    // ============================================
+
+    db.ref("/signal1/status").on("value", function(snapshot) {
+
+      const status = snapshot.val();
+
+      const light =
+        document.getElementById("light");
+
+      const statusText =
+        document.getElementById("statusText");
+
+
+      // --------------------------------------------
+      // GREEN
+      // --------------------------------------------
+
+      if (status === "GREEN") {
+
+        light.style.background = "limegreen";
+
+        light.style.boxShadow =
+          "0 0 30px limegreen";
+
+        statusText.innerText =
+          "🟢 Signal 1: GREEN";
+
+        statusText.style.color =
+          "green";
+
+      }
+
+
+      // --------------------------------------------
+      // RED
+      // --------------------------------------------
+
+      else if (status === "RED") {
+
+        light.style.background = "red";
+
+        light.style.boxShadow =
+          "0 0 30px red";
+
+        statusText.innerText =
+          "🔴 Signal 1: RED";
+
+        statusText.style.color =
+          "red";
+
+      }
+
+
+      // --------------------------------------------
+      // UNKNOWN
+      // --------------------------------------------
+
+      else {
+
+        light.style.background = "grey";
+
+        light.style.boxShadow =
+          "none";
+
+        statusText.innerText =
+          "⚪ Signal 1: Waiting...";
+
+        statusText.style.color =
+          "grey";
+
+      }
+
+    });
+
+  </script>
+
+</body>
+</html>
+<!-- <!DOCTYPE html>
+<html>
+<head>
+  <title>Ambulance Green Corridor - Live Dashboard</title>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+  <style>
+    body { font-family: Arial; text-align: center; padding-top: 50px; }
+    #light { width: 100px; height: 100px; border-radius: 50%; margin: 20px auto; background: grey; }
+  </style>
+</head>
+<body>
+  <h1>Ambulance Green Corridor — Live Status</h1>
+  <p id="location">Waiting for GPS fix...</p>
+  <div id="light"></div>
+  <p id="statusText"></p>
+
+  <script>
+    const firebaseConfig = {
+      apiKey: "paste_your_api_key_here",
+      databaseURL: "paste_your_database_url_here"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    db.ref('/ambulance').on('value', (snap) => {
+      const d = snap.val();
+      if (d) document.getElementById('location').innerText =
+        `Ambulance at: ${d.latitude?.toFixed(6)}, ${d.longitude?.toFixed(6)}`;
+    });
+
+    db.ref('/signal1/status').on('value', (snap) => {
+      const status = snap.val();
+      const light = document.getElementById('light');
+      light.style.background = status === "GREEN" ? "limegreen" : "red";
+      document.getElementById('statusText').innerText = `Signal 1: ${status}`;
+    });
+  </script>
+</body>
+</html> -->
